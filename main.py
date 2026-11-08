@@ -391,6 +391,13 @@ class QwenMinimalApp(Gtk.Application):
         self.project_title_label.set_ellipsize(Pango.EllipsizeMode.END)
         self.project_title_label.set_max_width_chars(28)
         header_box.append(self.project_title_label)
+        # --- backend switcher dropdown ---
+        self.backend_combo = Gtk.ComboBoxText()
+        for opt in ("Ollama", "DashScope", "Kimi"):
+            self.backend_combo.append_text(opt)
+        self.backend_combo.set_active(0)
+        self.backend_combo.connect("changed", self.on_backend_changed)
+        header_box.append(self.backend_combo)
 
         self.status_label = Gtk.Label(label="", hexpand=True, halign=Gtk.Align.CENTER)
         self.status_label.add_css_class("dim-label")
@@ -458,6 +465,7 @@ class QwenMinimalApp(Gtk.Application):
 
         self.window.present()
         self.rebuild_project_list()
+        self._sync_backend_combo()
         self.load_history()
         self.render_history()
         self.status_label.set_label(self._status_text())
@@ -849,6 +857,24 @@ class QwenMinimalApp(Gtk.Application):
         dlg.present()
 
     # ---------- generation ----------
+    def _sync_backend_combo(self):
+        b = self.cfg.get("backend", "ollama")
+        mapping = {"ollama": 0, "dashscope": 1, "kimi": 2}
+        self.backend_combo.set_active(mapping.get(b, 0))
+
+    def on_backend_changed(self, combo):
+        idx = combo.get_active()
+        names = ["ollama", "dashscope", "kimi"]
+        if idx < 0 or idx >= len(names):
+            return
+        new_backend = names[idx]
+        if self.cfg.get("backend") == new_backend:
+            return
+        self.cfg["backend"] = new_backend
+        save_config(self.cfg)
+        # refresh UI labels to show active model
+        self.status_label.set_label(new_backend.upper())
+
     def on_message_sent(self, widget):
         if self.generating:
             self.stop_event.set()
