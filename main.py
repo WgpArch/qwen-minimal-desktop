@@ -393,7 +393,7 @@ class QwenMinimalApp(Gtk.Application):
         header_box.append(self.project_title_label)
         # --- backend switcher dropdown ---
         self.backend_combo = Gtk.ComboBoxText()
-        for opt in ("Ollama", "DashScope", "Kimi"):
+        for opt in ("Qwen", "DashScope", "Kimi"):
             self.backend_combo.append_text(opt)
         self.backend_combo.set_active(0)
         self.backend_combo.connect("changed", self.on_backend_changed)
