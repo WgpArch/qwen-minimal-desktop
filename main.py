@@ -293,7 +293,7 @@ Qwen Minima    def on_model_changed(self, combo):
             e = s.copy()
             e.forward_chars(m.end(1) - m.start(1))
             buf.apply_tag_by_name("code_inline", s, e)
-        for m in re.finditer(r"\*\*([^\*]+)\*\*", text):
+        for m in re.finditer(r"\*\*([^*]+)\*\*", text):
             s = start_iter.copy()
             s.forward_chars(m.start(0))
             e = s.copy()
@@ -760,6 +760,11 @@ warnings.filterwarnings('ignore', message='.*ComboBox.set_active.*')
 import warnings
 warnings.filterwarnings('ignore', message='.*ComboBoxText.append_text.*')
 warnings.filterwarnings('ignore', message='.*ComboBox.set_active.*')
+# Suppress harmless GTK4 ComboBoxText deprecations
+import warnings
+warnings.filterwarnings('ignore', message='.*ComboBoxText.append_text.*')
+warnings.filterwarnings('ignore', message='.*ComboBox.set_active.*')
+
 
 
 
