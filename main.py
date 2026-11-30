@@ -318,6 +318,7 @@ class QwenMinimalApp(Gtk.Application):
     IMAGE_EXTS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                   ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp"}
 
+
     def __init__(self):
         super().__init__(application_id="arch.wgparch.qwenminimal")
         self.conn = init_db()
