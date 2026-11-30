@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
 """
 Qwen Minimal Desktop Client
-Adds Attach button: text files inlined, screenshots/images via vision models.
+Adds 
+    def on_model_changed(self, combo):
+        if self.cfg.get("backend") != "openrouter":
+            return
+        model = combo.get_active_text()
+        if model and model != "(no free models cached)":
+            self.cfg["openrouter_model"] = model
+            save_config(self.cfg)
+            self.status_label.set_label("[Free] " + model)
+Attach button: text files inlined, screenshots/images via vision models.
 Standard library + PyGObject only.
 """
 
@@ -392,12 +401,23 @@ class QwenMinimalApp(Gtk.Application):
         self.project_title_label.set_max_width_chars(28)
         header_box.append(self.project_title_label)
         # --- backend switcher dropdown ---
+        # --- Dynamic Backend + Model Picker ---
         self.backend_combo = Gtk.ComboBoxText()
-        for opt in ("Qwen", "DashScope", "Kimi"):
+        self.model_combo = Gtk.ComboBoxText()
+        
+        # Populate backend options
+        for opt in ("Qwen", "DashScope", "Kimi", "OpenRouter"):
             self.backend_combo.append_text(opt)
         self.backend_combo.set_active(0)
         self.backend_combo.connect("changed", self.on_backend_changed)
+        
+        # Model combo starts empty; populated dynamically when OpenRouter selected
+        self.model_combo.set_sensitive(False)
+        self.model_combo.connect("changed", self.on_model_changed)
+        
         header_box.append(self.backend_combo)
+        header_box.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        header_box.append(self.model_combo)
 
         self.status_label = Gtk.Label(label="", hexpand=True, halign=Gtk.Align.CENTER)
         self.status_label.add_css_class("dim-label")
@@ -861,6 +881,24 @@ class QwenMinimalApp(Gtk.Application):
         b = self.cfg.get("backend", "ollama")
         mapping = {"ollama": 0, "dashscope": 1, "kimi": 2}
         self.backend_combo.set_active(mapping.get(b, 0))
+
+    def _populate_openrouter_models(self):
+        models = _get_free_openrouter_models()
+        self.model_combo.remove_all()
+        if not models:
+            self.model_combo.append_text("(no free models cached)")
+            self.model_combo.set_sensitive(False)
+            return
+        for m in models:
+            self.model_combo.append_text(m)
+        self.model_combo.set_sensitive(True)
+        # Select default or previously saved model
+        saved = self.cfg.get("openrouter_model", "")
+        if saved and saved in models:
+            idx = models.index(saved)
+            self.model_combo.set_active(idx)
+        else:
+            self.model_combo.set_active(0)
 
     def on_backend_changed(self, combo):
         idx = combo.get_active()
