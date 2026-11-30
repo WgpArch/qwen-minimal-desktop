@@ -9,8 +9,6 @@ Qwen Minima    def on_model_changed(self, combo):
             save_config(self.cfg)
             self.status_label.set_label("[Free] " + model)
 
-l Desktop Client
-Adds 
 
     def __init__(self):
         super().__init__(application_id="arch.wgparch.qwenminimal")
@@ -295,7 +293,7 @@ Adds
             e = s.copy()
             e.forward_chars(m.end(1) - m.start(1))
             buf.apply_tag_by_name("code_inline", s, e)
-        for m in re.finditer(r"\*\*([^*]+)\*\*", text):
+        for m in re.finditer(r"\*\*([^\*]+)\*\*", text):
             s = start_iter.copy()
             s.forward_chars(m.start(0))
             e = s.copy()
@@ -758,6 +756,11 @@ Adds
 import warnings
 warnings.filterwarnings('ignore', message='.*ComboBoxText.append_text.*')
 warnings.filterwarnings('ignore', message='.*ComboBox.set_active.*')
+# Suppress harmless GTK4 ComboBoxText deprecations
+import warnings
+warnings.filterwarnings('ignore', message='.*ComboBoxText.append_text.*')
+warnings.filterwarnings('ignore', message='.*ComboBox.set_active.*')
+
 
 
     def _import_finish(self, dialog, result, user_data=None):
