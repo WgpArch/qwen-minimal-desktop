@@ -2,38 +2,6 @@
 """
 Qwen Minimal Desktop Client
 Adds 
-    def _populate_openrouter_models(self):
-        models = _get_free_openrouter_models()
-        self.model_combo.remove_all()
-        if not models:
-            self.model_combo.append_text("(no free models cached)")
-            self.model_combo.set_sensitive(False)
-            return
-        for m in models:
-            self.model_combo.append_text(m)
-        self.model_combo.set_sensitive(True)
-        saved = self.cfg.get("openrouter_model", "")
-        if saved and saved in models:
-            idx = models.index(saved)
-            self.model_combo.set_active(idx)
-        else:
-            self.model_combo.set_active(0)
-    def _sync_openrouter_ui(self):
-        if hasattr(self, 'status_label') and self.cfg.get("backend") == "openrouter":
-            self._populate_openrouter_models()
-            self.model_combo.set_sensitive(True)
-            self.model_combo.show()
-            model = self.model_combo.get_active_text()
-            self.status_label.set_label("[Free] " + model if model else "[Free]")
-        return False  # Run once
-    def on_model_changed(self, combo):
-        if self.cfg.get("backend") != "openrouter":
-            return
-        model = combo.get_active_text()
-        if model and model != "(no free models cached)":
-            self.cfg["openrouter_model"] = model
-            save_config(self.cfg)
-            self.status_label.set_label("[Free] " + model)
 Attach button: text files inlined, screenshots/images via vision models.
 Standard library + PyGObject only.
 """
@@ -395,13 +363,14 @@ class QwenMinimalApp(Gtk.Application):
 
 
     def _sync_openrouter_ui(self):
-        if hasattr(self, 'status_label') and self.cfg.get("backend") == "openrouter":
+        if hasattr(self, "status_label") and self.cfg.get("backend") == "openrouter":
+            self.backend_combo.set_active(3)
             self._populate_openrouter_models()
             self.model_combo.set_sensitive(True)
-            self.model_combo.show()
+            self.model_combo.set_visible(True)
             model = self.model_combo.get_active_text()
-            self.status_label.set_label("[Free] " + model if model else "[Free]")
-        return False  # Run once only via GLib.idle_add
+            self.status_label.set_label("[Free] " + (model or ""))
+        return False
 
     def do_activate(self):
         provider = Gtk.CssProvider()
@@ -469,32 +438,25 @@ class QwenMinimalApp(Gtk.Application):
         self.project_title_label.set_ellipsize(Pango.EllipsizeMode.END)
         self.project_title_label.set_max_width_chars(28)
         header_box.append(self.project_title_label)
-        # --- backend switcher dropdown ---
-        # --- Dynamic Backend + Model Picker ---
-        self.backend_combo = Gtk.ComboBoxText()
         # --- Dynamic Backend + Model Picker ---
         self.backend_combo = Gtk.ComboBoxText()
         for opt in ("Qwen", "DashScope", "Kimi", "OpenRouter"):
             self.backend_combo.append_text(opt)
-        self.backend_combo.set_active(0)
         self.backend_combo.connect("changed", self.on_backend_changed)
 
-        
         self.model_combo = Gtk.ComboBoxText()
         self.model_combo.append_text("Select model...")
-        self.model_combo.set_size_request(150, -1)
+        self.model_combo.set_active(0)
+        self.model_combo.set_size_request(360, -1)
         self.model_combo.set_hexpand(False)
         self.model_combo.set_valign(Gtk.Align.CENTER)
-        self.model_combo.set_sensitive(False)
+        self.model_combo.set_visible(True)
+        self.model_combo.set_sensitive(True)
         self.model_combo.connect("changed", self.on_model_changed)
 
         header_box.append(self.backend_combo)
         header_box.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
         header_box.append(self.model_combo)
-
-        # Force initial state sync if OpenRouter was last saved backend
-        if self.cfg.get("backend") == "openrouter":
-           GLib.idle_add(self._sync_openrouter_ui)
 
         self.status_label = Gtk.Label(label="", hexpand=True, halign=Gtk.Align.CENTER)
         self.status_label.add_css_class("dim-label")
@@ -956,49 +918,60 @@ class QwenMinimalApp(Gtk.Application):
     # ---------- generation ----------
     def _sync_backend_combo(self):
         b = self.cfg.get("backend", "ollama")
-        mapping = {"ollama": 0, "dashscope": 1, "kimi": 2}
+        mapping = {"ollama": 0, "dashscope": 1, "kimi": 2, "openrouter": 3}
         self.backend_combo.set_active(mapping.get(b, 0))
 
     def _populate_openrouter_models(self):
         models = _get_free_openrouter_models()
         self.model_combo.remove_all()
+
         if not models:
             self.model_combo.append_text("(no free models cached)")
+            self.model_combo.set_active(0)
             self.model_combo.set_sensitive(False)
+            self.model_combo.set_visible(True)
             return
+
+        models = [m for m in models if "lyria" not in m and m != "openrouter/free"]
         for m in models:
             self.model_combo.append_text(m)
+
+        saved = self.cfg.get("openrouter_model", "")
+        idx = models.index(saved) if saved in models else 0
+        self.model_combo.set_active(idx)
+        self.cfg["openrouter_model"] = models[idx]
+        save_config(self.cfg)
+
         self.model_combo.set_sensitive(True)
         self.model_combo.set_visible(True)
-        # Select default or previously saved model
-        saved = self.cfg.get("openrouter_model", "")
-        if saved and saved in models:
-            idx = models.index(saved)
-            self.model_combo.set_active(idx)
-        else:
-            self.model_combo.set_active(0)
+        self.model_combo.queue_resize()
 
     def on_backend_changed(self, combo):
-        if not hasattr(self, 'status_label'):
-           return
+        if not hasattr(self, "status_label"):
+            return
+
         idx = combo.get_active()
         names = ["ollama", "dashscope", "kimi", "openrouter"]
         if idx < 0 or idx >= len(names):
             return
+
         new_backend = names[idx]
-        if self.cfg.get("backend") == new_backend:
-            return
         self.cfg["backend"] = new_backend
         save_config(self.cfg)
+
         if new_backend == "openrouter":
             self._populate_openrouter_models()
             self.model_combo.set_sensitive(True)
+            self.model_combo.set_visible(True)
             model = self.model_combo.get_active_text()
-            self.status_label.set_label("[Free] " + model if model else "[Free]")
+            self.status_label.set_label("[Free] " + (model or ""))
         else:
             self.model_combo.set_sensitive(False)
             self.model_combo.remove_all()
+            self.model_combo.append_text("Select model...")
+            self.model_combo.set_active(0)
             self.status_label.set_label(new_backend.upper())
+
     def on_message_sent(self, widget):
         if self.generating:
             self.stop_event.set()
