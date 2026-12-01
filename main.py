@@ -941,7 +941,7 @@ class QwenMinimalApp(Gtk.Application):
         for m in models:
             self.model_combo.append_text(m)
 
-        saved = self._or_cfg.get("openrouter_model", "")
+        saved = cfg.get("openrouter_model", "")
         idx = models.index(saved) if saved in models else 0
         self.model_combo.set_active(idx)
         self.cfg["openrouter_model"] = models[idx]
