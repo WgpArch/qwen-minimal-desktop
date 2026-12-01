@@ -319,12 +319,17 @@ def stream_chat(cfg, messages, on_token, should_stop=None, images=None):
             _stream_sse(resp, on_token, should_stop)
 
     elif backend == "openrouter":
+        # Reload config from disk to pick up keys written after startup
+        try:
+            _or_cfg = json.loads(CONFIG_PATH.read_text())
+        except Exception:
+            _or_cfg = cfg
         url = "https://openrouter.ai/api/v1/chat/completions"
         headers = {
-            "Authorization": "Bearer " + cfg.get("openrouter_api_key", ""),
+            "Authorization": "Bearer " + _or_cfg.get("openrouter_api_key", ""),
             "HTTP-Referer": "https://github.com/WgpArch/qwen-minimal-desktop"
         }
-        payload["model"] = cfg.get("openrouter_model", "meta-llama/llama-3-8b-instruct:free")
+        payload["model"] = _or_cfg.get("openrouter_model", "meta-llama/llama-3-8b-instruct:free")
         with _http_post(url, payload, headers) as resp:
             _stream_sse(resp, on_token, should_stop)
     else:
@@ -936,7 +941,7 @@ class QwenMinimalApp(Gtk.Application):
         for m in models:
             self.model_combo.append_text(m)
 
-        saved = self.cfg.get("openrouter_model", "")
+        saved = self._or_cfg.get("openrouter_model", "")
         idx = models.index(saved) if saved in models else 0
         self.model_combo.set_active(idx)
         self.cfg["openrouter_model"] = models[idx]
