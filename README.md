@@ -58,6 +58,17 @@ For maximum thermal control, pair this with a custom `cool-mode` script that set
 CPUAffinity=0 1
 ```
 
+## OpenRouter Support
+- Select "OpenRouter" from the backend dropdown to access free-tier models.
+- Models are auto-fetched from the OpenRouter API and cached locally (~1hr TTL).
+- API keys are reloaded from disk on each request to avoid stale config issues.
+- If you see "400 Bad Request", the selected model ID may be invalid; choose a verified free model like `google/gemma-2-9b-it:free`.
+
+## Troubleshooting
+- **Delete button crashes**: Ensure you are running v0.2.4+ which fixes the `Adw.MessageDialog` transient parent for GTK4 Applications.
+- **"API key is empty" error**: The app now reloads keys from `~/.config/qwen-desktop/config.json` at request time. Verify your key is present and restart the app.
+- **429 Too Many Requests**: OpenRouter free tier has rate limits. Wait ~1 hour for quota reset.
+
 ## Security & Transparency
 Like all my tools, this is written entirely in plain-text Python. You can read the single `main.py` file to verify exactly what it does. It makes no network requests except to your chosen backend (Ollama/DashScope/Kimi) and stores your chat history locally in `~/.local/share/qwen-desktop/chats.db`.
 

@@ -90,17 +90,8 @@ def save_config(cfg):
 
 def _get_free_openrouter_models():
     cache = Path.home() / ".cache/qwen-desktop/openrouter_models.json"
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    if not cache.exists() or (datetime.now().timestamp() - cache.stat().st_mtime > 3600):
-        try:
-            req = urllib.request.Request("https://openrouter.ai/api/v1/models")
-            with urllib.request.urlopen(req, timeout=15) as r:
-                cache.write_text(r.read().decode())
-        except Exception:
-            if cache.exists():
-                pass
-            else:
-                return []
+    if not cache.exists():
+        return []
     try:
         data = json.loads(cache.read_text())
         return [
@@ -333,13 +324,13 @@ def stream_chat(cfg, messages, on_token, should_stop=None, images=None):
             _or_cfg = json.loads(CONFIG_PATH.read_text())
         except Exception:
             _or_cfg = cfg
-        payload = {"model": _or_cfg.get("openrouter_model", "meta-llama/llama-3-8b-instruct:free"), "messages": msgs, "stream": True}
+        payload = {"model": _or_cfg.get("openrouter_model", "google/gemma-2-9b-it:free"), "messages": msgs, "stream": True}
         url = "https://openrouter.ai/api/v1/chat/completions"
         headers = {
             "Authorization": "Bearer " + _or_cfg.get("openrouter_api_key", ""),
             "HTTP-Referer": "https://github.com/WgpArch/qwen-minimal-desktop"
         }
-        # model already set in payload above, "meta-llama/llama-3-8b-instruct:free")
+        payload["model"] = _or_cfg.get("openrouter_model", "google/gemma-2-9b-it:free")
         with _http_post(url, payload, headers) as resp:
             _stream_sse(resp, on_token, should_stop)
     else:
@@ -537,8 +528,6 @@ class QwenMinimalApp(Gtk.Application):
         input_box.append(self.send_btn)
         main_box.append(input_box)
 
-        if self.cfg.get("backend")=="openrouter":
-            GLib.idle_add(self._populate_openrouter_models)
         self.window.present()
         self.rebuild_project_list()
         self._sync_backend_combo()
@@ -903,7 +892,7 @@ class QwenMinimalApp(Gtk.Application):
         name = (row[0] if row else "this project")
 
         dlg = Adw.MessageDialog(
-            transient_for=self, modal=True,
+            transient_for=self.window, modal=True,
             heading="Delete project?",
         body = chr(34) + name + chr(34) + " and all its messages will be permanently removed."
         )
@@ -939,11 +928,7 @@ class QwenMinimalApp(Gtk.Application):
         self.backend_combo.set_active(mapping.get(b, 0))
 
     def _populate_openrouter_models(self):
-        try:
-            models = _get_free_openrouter_models()
-        except Exception as e:
-            print(f"MODEL_FETCH_ERROR: {e}")
-            models = []
+        models = _get_free_openrouter_models()
         self.model_combo.remove_all()
 
         if not models:
@@ -1080,12 +1065,16 @@ class QwenMinimalApp(Gtk.Application):
                             f"~/.config/qwen-desktop/config.json and switch backend.")
                 return f"Model '{model}' not installed. Run: ollama pull {model}"
         elif b == "openrouter":
-            key = self.cfg.get("openrouter_api_key", "")
+            try:
+                _or_cfg = json.loads(CONFIG_PATH.read_text())
+            except Exception:
+                _or_cfg = self.cfg
+            key = _or_cfg.get("openrouter_api_key", "")
             if not str(key).strip():
                 return "OpenRouter API key is empty. Edit ~/.config/qwen-desktop/config.json"
-            model = self.model_combo.get_active_text() if hasattr(self, 'model_combo') else self.cfg.get('openrouter_model', '')
-            if not model or model == '(no free models cached)' or model == 'Select model...':
-                return "No OpenRouter model selected. Wait for models to load or pick one."
+            model = self.model_combo.get_active_text() if hasattr(self, "model_combo") else ""
+            if not model or model in ("(no free models cached)", "Select model..."):
+                return "No OpenRouter model selected. Wait for models to load."
         else:
             key = self.cfg.get("kimi_api_key" if b == "kimi" else "dashscope_api_key", "")
             if not str(key).strip():
